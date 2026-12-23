@@ -3,26 +3,17 @@
 Comparison between:
 - [rust-crypto-rsa](https://crates.io/crates/rsa) (0.9.6)
 
-### PKCS#1 v1.5 Sign
+<!-- bench-info -->
+<!-- /bench-info -->
 
-```
-* rust-crypto   time:   [1.3856 ms 1.3867 ms 1.3883 ms]
-```
+[results.json](results.json) has the confidence interval of each result.
+[bench_report.py](../scripts/bench_report.py) writes that file and the tables.
 
-### PKCS#1 v1.5 Verify
+## PKCS#1 v1.5
 
-```
-* rust-crypto   time:   [166.10 µs 166.23 µs 166.39 µs]
-```
-
-### PKCS#1 v1.5 Encrypt
-
-```
-* rust-crypto   time:   [167.34 µs 167.39 µs 167.45 µs]
-```
-
-### PKCS#1 v1.5 Decrypt
-
-```
-* rust-crypto   time:   [1.4260 ms 1.4280 ms 1.4307 ms]
-```
+<!-- bench-table
+rows: group
+groups: rsa_pkcs1_v15_sign rsa_pkcs1_v15_verify rsa_pkcs1_v15_encrypt rsa_pkcs1_v15_decrypt
+cases: rust-crypto
+-->
+<!-- /bench-table -->

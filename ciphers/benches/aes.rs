@@ -38,42 +38,15 @@ mod rust_crypto_aes {
     }
 }
 
-mod cry_aes {
-    use super::*;
-    use cry_rs::aes::Aes128;
-
-    pub fn encrypt() -> impl FnMut() {
-        let buf = [0; 16 * NBLOCKS];
-        let key = [0; 16];
-        let mut ctx = Aes128::new(&key).unwrap();
-
-        move || {
-            ctx.encrypt_inplace(&mut buf.clone());
-        }
-    }
-
-    pub fn decrypt() -> impl FnMut() {
-        let buf = [0; 16 * NBLOCKS];
-        let key = [0; 16];
-        let mut ctx = Aes128::new(&key).unwrap();
-
-        move || {
-            ctx.decrypt_inplace(&mut buf.clone());
-        }
-    }
-}
-
 fn aes128(c: &mut Criterion) {
     {
         let mut group = c.benchmark_group("aes-128-encrypt");
         run_bench("rust-crypto", &mut group, rust_crypto_aes::encrypt());
-        run_bench("cry-rs", &mut group, cry_aes::encrypt());
     }
 
     {
         let mut group = c.benchmark_group("aes-128-decrypt");
         run_bench("rust-crypto", &mut group, rust_crypto_aes::decrypt());
-        run_bench("cry-rs", &mut group, cry_aes::decrypt());
     }
 }
 
