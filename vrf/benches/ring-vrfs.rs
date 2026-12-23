@@ -6,20 +6,19 @@ mod ark_vrf_bandersnatch_ed {
     use ark_vrf::reexports::ark_serialize::{
         CanonicalDeserialize, CanonicalSerialize, Compress, Validate,
     };
-    use ark_vrf::ring::{Prover, Verifier};
     use ark_vrf::suites::bandersnatch::*;
 
     struct TestContext {
         params: RingSetup,
-        pks: Vec<Public>,
-        sk: Secret,
+        pks: Vec<PublicKey>,
+        sk: SecretKey,
         sk_idx: usize,
     }
 
-    fn secret_from_u32(value: u32) -> Secret {
+    fn secret_from_u32(value: u32) -> SecretKey {
         let mut seed = [0; 32];
         seed[0..4].copy_from_slice(&value.to_le_bytes());
-        Secret::from_seed(seed)
+        SecretKey::from_seed(seed)
     }
 
     impl TestContext {
@@ -27,7 +26,7 @@ mod ark_vrf_bandersnatch_ed {
             let params = RingSetup::from_seed_insecure(ring_size, [0; 32]);
             let ring_size = params.ring_context().max_ring_size();
             let pks: Vec<_> = (0..ring_size)
-                .map(|i| secret_from_u32(i as u32).public())
+                .map(|i| secret_from_u32(i as u32).public_key())
                 .collect();
             let sk = secret_from_u32(3);
             Self {
@@ -58,18 +57,16 @@ mod ark_vrf_bandersnatch_ed {
     pub fn make_prover_key(ring_size: usize) -> impl Fn() {
         let ctx = TestContext::new(ring_size);
 
-        let pks: Vec<_> = ctx.pks.iter().map(|pk| pk.point()).collect();
         move || {
-            let _prover_key = ctx.params.prover_key(&pks).unwrap();
+            let _prover_key = ctx.params.prover_key(&ctx.pks).unwrap();
         }
     }
 
     pub fn make_prover(ring_size: usize) -> impl Fn() {
         let ctx = TestContext::new(ring_size);
-        let pks: Vec<_> = ctx.pks.iter().map(|pk| pk.point()).collect();
 
         move || {
-            let prover_key = ctx.params.prover_key(&pks).unwrap();
+            let prover_key = ctx.params.prover_key(&ctx.pks).unwrap();
             let ring_ctx = ctx.params.ring_context();
             let _prover = ring_ctx.ring_prover(prover_key, ctx.sk_idx);
         }
@@ -79,31 +76,28 @@ mod ark_vrf_bandersnatch_ed {
         let ctx = TestContext::new(ring_size);
 
         let input = Input::new(b"hello").unwrap();
-        let io = ctx.sk.vrf_io(input);
+        let io = ctx.sk.io_pair(input);
 
-        let pks: Vec<_> = ctx.pks.iter().map(|pk| pk.point()).collect();
-        let prover_key = ctx.params.prover_key(&pks).unwrap();
+        let prover_key = ctx.params.prover_key(&ctx.pks).unwrap();
         let ring_ctx = ctx.params.ring_context();
         let prover = ring_ctx.ring_prover(prover_key, ctx.sk_idx);
 
         move || {
-            let _proof = ctx.sk.prove(io, b"foo", &prover);
+            let _proof = ctx.sk.prove_ring(io, b"foo", &prover);
         }
     }
 
     pub fn make_verifier_key(ring_size: usize) -> impl Fn() {
         let ctx = TestContext::new(ring_size);
-        let pks: Vec<_> = ctx.pks.iter().map(|pk| pk.point()).collect();
 
         move || {
-            let _verifier_key = ctx.params.verifier_key(&pks).unwrap();
+            let _verifier_key = ctx.params.verifier_key(&ctx.pks).unwrap();
         }
     }
 
     pub fn make_verifier(ring_size: usize) -> impl Fn() {
         let ctx = TestContext::new(ring_size);
-        let pks: Vec<_> = ctx.pks.iter().map(|pk| pk.point()).collect();
-        let verifier_key = ctx.params.verifier_key(&pks).unwrap();
+        let verifier_key = ctx.params.verifier_key(&ctx.pks).unwrap();
 
         move || {
             let ring_ctx = ctx.params.ring_context();
@@ -113,8 +107,7 @@ mod ark_vrf_bandersnatch_ed {
 
     pub fn make_verifier_and_context(ring_size: usize) -> impl Fn() {
         let ctx = TestContext::new(ring_size);
-        let pks: Vec<_> = ctx.pks.iter().map(|pk| pk.point()).collect();
-        let verifier_key = ctx.params.verifier_key(&pks).unwrap();
+        let verifier_key = ctx.params.verifier_key(&ctx.pks).unwrap();
 
         move || {
             let ring_ctx = RingContext::new(ring_size);
@@ -126,39 +119,36 @@ mod ark_vrf_bandersnatch_ed {
         let ctx = TestContext::new(ring_size);
 
         let input = Input::new(b"hello").unwrap();
-        let io = ctx.sk.vrf_io(input);
+        let io = ctx.sk.io_pair(input);
 
-        let pks: Vec<_> = ctx.pks.iter().map(|pk| pk.point()).collect();
-
-        let prover_key = ctx.params.prover_key(&pks).unwrap();
+        let prover_key = ctx.params.prover_key(&ctx.pks).unwrap();
         let ring_ctx = ctx.params.ring_context();
         let prover = ring_ctx.ring_prover(prover_key, ctx.sk_idx);
-        let proof = ctx.sk.prove(io, b"foo", &prover);
+        let proof = ctx.sk.prove_ring(io, b"foo", &prover);
 
-        let verifier_key = ctx.params.verifier_key(&pks).unwrap();
+        let verifier_key = ctx.params.verifier_key(&ctx.pks).unwrap();
         let verifier = ring_ctx.ring_verifier(verifier_key);
 
         move || {
-            Public::verify(io, b"foo", &proof, &verifier).unwrap();
+            proof.verify(io, b"foo", &verifier).unwrap();
         }
     }
 }
 
 mod ark_vrf_bandersnatch_ws {
-    use ark_vrf::ring::{Prover, Verifier};
     use ark_vrf::suites::bandersnatch_sw::*;
 
     struct TestContext {
         params: RingSetup,
-        pks: Vec<Public>,
-        sk: Secret,
+        pks: Vec<PublicKey>,
+        sk: SecretKey,
         sk_idx: usize,
     }
 
-    fn secret_from_u32(value: u32) -> Secret {
+    fn secret_from_u32(value: u32) -> SecretKey {
         let mut seed = [0; 32];
         seed[0..4].copy_from_slice(&value.to_le_bytes());
-        Secret::from_seed(seed)
+        SecretKey::from_seed(seed)
     }
 
     impl TestContext {
@@ -166,7 +156,7 @@ mod ark_vrf_bandersnatch_ws {
             let params = RingSetup::from_seed_insecure(ring_size, [0; 32]);
             let ring_size = params.ring_context().max_ring_size();
             let pks: Vec<_> = (0..ring_size)
-                .map(|i| secret_from_u32(i as u32).public())
+                .map(|i| secret_from_u32(i as u32).public_key())
                 .collect();
             let sk = secret_from_u32(3);
             Self {
@@ -180,19 +170,17 @@ mod ark_vrf_bandersnatch_ws {
 
     pub fn make_prover_key(ring_size: usize) -> impl Fn() {
         let ctx = TestContext::new(ring_size);
-        let pks: Vec<_> = ctx.pks.iter().map(|pk| pk.point()).collect();
 
         move || {
-            let _prover_key = ctx.params.prover_key(&pks).unwrap();
+            let _prover_key = ctx.params.prover_key(&ctx.pks).unwrap();
         }
     }
 
     pub fn make_prover(ring_size: usize) -> impl Fn() {
         let ctx = TestContext::new(ring_size);
-        let pks: Vec<_> = ctx.pks.iter().map(|pk| pk.point()).collect();
 
         move || {
-            let prover_key = ctx.params.prover_key(&pks).unwrap();
+            let prover_key = ctx.params.prover_key(&ctx.pks).unwrap();
             let ring_ctx = ctx.params.ring_context();
             let _prover = ring_ctx.ring_prover(prover_key, ctx.sk_idx);
         }
@@ -202,31 +190,28 @@ mod ark_vrf_bandersnatch_ws {
         let ctx = TestContext::new(ring_size);
 
         let input = Input::new(b"hello").unwrap();
-        let io = ctx.sk.vrf_io(input);
+        let io = ctx.sk.io_pair(input);
 
-        let pks: Vec<_> = ctx.pks.iter().map(|pk| pk.point()).collect();
-        let prover_key = ctx.params.prover_key(&pks).unwrap();
+        let prover_key = ctx.params.prover_key(&ctx.pks).unwrap();
         let ring_ctx = ctx.params.ring_context();
         let prover = ring_ctx.ring_prover(prover_key, ctx.sk_idx);
 
         move || {
-            let _proof = ctx.sk.prove(io, b"foo", &prover);
+            let _proof = ctx.sk.prove_ring(io, b"foo", &prover);
         }
     }
 
     pub fn make_verifier_key(ring_size: usize) -> impl Fn() {
         let ctx = TestContext::new(ring_size);
-        let pks: Vec<_> = ctx.pks.iter().map(|pk| pk.point()).collect();
 
         move || {
-            let _verifier_key = ctx.params.verifier_key(&pks).unwrap();
+            let _verifier_key = ctx.params.verifier_key(&ctx.pks).unwrap();
         }
     }
 
     pub fn make_verifier(ring_size: usize) -> impl Fn() {
         let ctx = TestContext::new(ring_size);
-        let pks: Vec<_> = ctx.pks.iter().map(|pk| pk.point()).collect();
-        let verifier_key = ctx.params.verifier_key(&pks).unwrap();
+        let verifier_key = ctx.params.verifier_key(&ctx.pks).unwrap();
 
         move || {
             let ring_ctx = ctx.params.ring_context();
@@ -236,8 +221,7 @@ mod ark_vrf_bandersnatch_ws {
 
     pub fn make_verifier_and_context(ring_size: usize) -> impl Fn() {
         let ctx = TestContext::new(ring_size);
-        let pks: Vec<_> = ctx.pks.iter().map(|pk| pk.point()).collect();
-        let verifier_key = ctx.params.verifier_key(&pks).unwrap();
+        let verifier_key = ctx.params.verifier_key(&ctx.pks).unwrap();
 
         move || {
             let ring_ctx = RingContext::new(ring_size);
@@ -249,20 +233,18 @@ mod ark_vrf_bandersnatch_ws {
         let ctx = TestContext::new(ring_size);
 
         let input = Input::new(b"hello").unwrap();
-        let io = ctx.sk.vrf_io(input);
+        let io = ctx.sk.io_pair(input);
 
-        let pks: Vec<_> = ctx.pks.iter().map(|pk| pk.point()).collect();
-
-        let prover_key = ctx.params.prover_key(&pks).unwrap();
+        let prover_key = ctx.params.prover_key(&ctx.pks).unwrap();
         let ring_ctx = ctx.params.ring_context();
         let prover = ring_ctx.ring_prover(prover_key, ctx.sk_idx);
-        let proof = ctx.sk.prove(io, b"foo", &prover);
+        let proof = ctx.sk.prove_ring(io, b"foo", &prover);
 
-        let verifier_key = ctx.params.verifier_key(&pks).unwrap();
+        let verifier_key = ctx.params.verifier_key(&ctx.pks).unwrap();
         let verifier = ring_ctx.ring_verifier(verifier_key);
 
         move || {
-            Public::verify(io, b"foo", &proof, &verifier).unwrap();
+            proof.verify(io, b"foo", &verifier).unwrap();
         }
     }
 }
