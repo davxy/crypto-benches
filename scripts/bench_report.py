@@ -12,6 +12,11 @@ the directory of each one:
         --variant serial full,asm /tmp/serial \\
         --variant parallel full,parallel,asm /tmp/parallel
 
+A suite with only one build has one variant without features:
+
+    CRITERION_HOME=/tmp/hash cargo bench -p hash
+    scripts/bench_report.py hash --variant default "" /tmp/hash
+
 Without --variant, the README is written again from results.json.
 
 The README selects the results with markers. The text between the markers is replaced:
@@ -22,7 +27,7 @@ The README selects the results with markers. The text between the markers is rep
     <!-- bench-table
     rows: case (one row for each implementation) or group (one row for each operation)
     groups: Criterion groups
-    cases: Criterion functions
+    cases: Criterion functions, in quotes if the name has a space
     ratio: optional, the variant that also shows the ratio to the fastest case
     -->
     <!-- /bench-table -->
@@ -32,6 +37,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 import subprocess
 import textwrap
 from datetime import date
@@ -53,7 +59,7 @@ def format_time(nanoseconds):
 
 def parse_table(markers):
     table = dict(line.split(": ", 1) for line in markers.splitlines())
-    return table | {"groups": table["groups"].split(), "cases": table["cases"].split()}
+    return table | {"groups": table["groups"].split(), "cases": shlex.split(table["cases"])}
 
 
 def parse_tables(readme):
@@ -111,22 +117,32 @@ def environment(suite):
 
 
 def render_info(report):
-    features = ", ".join(f"{variant} `{names}`" for variant, names in report["variants"].items())
-    return textwrap.fill(
+    info = (
         f"Measured on {report['date']} at commit {report['commit']} with rustc {report['rustc']} "
-        f"on {report['cpu']}. Features: {features}.",
-        width=80,
-        break_on_hyphens=False,
+        f"on {report['cpu']}."
     )
+    features = [f"{variant} `{names}`" for variant, names in report["variants"].items() if names]
+    if features:
+        info += f" Features: {', '.join(features)}."
+    return textwrap.fill(info, width=80, break_on_hyphens=False)
 
 
-def short_names(cases):
-    prefix = os.path.commonprefix(cases)
-    return {case: case[prefix.rfind("-") + 1 :] for case in cases}
+def short_names(names):
+    if len(names) == 1:
+        return {names[0]: names[0]}
+    prefix = os.path.commonprefix(names)
+    start = max(prefix.rfind("-"), prefix.rfind("_")) + 1
+    return {name: name[start:] for name in names}
 
 
-def title(group):
-    return group.replace("-", " ").capitalize()
+def group_titles(groups):
+    return {
+        group: re.sub("[-_]", " ", name).capitalize() for group, name in short_names(groups).items()
+    }
+
+
+def variant_suffixes(variants):
+    return {variant: f" {variant}" if len(variants) > 1 else "" for variant in variants}
 
 
 def markdown_table(header, rows):
@@ -135,12 +151,13 @@ def markdown_table(header, rows):
 
 
 def render_case_rows(table, variants, times):
+    titles, suffixes = group_titles(table["groups"]), variant_suffixes(variants)
     header = ["Implementation"]
     rows = {case: [f"`{case}`"] for case in table["cases"]}
     for variant in variants:
         for group in table["groups"]:
             column = {case: times[group, case, variant] for case in rows}
-            header.append(f"{title(group)} {variant}")
+            header.append(titles[group] + suffixes[variant])
             for case, time in column.items():
                 rows[case].append(format_time(time))
             if variant == table.get("ratio"):
@@ -153,12 +170,12 @@ def render_case_rows(table, variants, times):
 
 
 def render_group_rows(table, variants, times):
-    names = short_names(table["cases"])
+    names, suffixes = short_names(table["cases"]), variant_suffixes(variants)
     columns = [(case, variant) for case in table["cases"] for variant in variants]
-    header = ["Operation"] + [f"{names[case]} {variant}" for case, variant in columns]
+    header = ["Operation"] + [names[case] + suffixes[variant] for case, variant in columns]
     rows = [
-        [title(group)] + [format_time(times[group, case, variant]) for case, variant in columns]
-        for group in table["groups"]
+        [title] + [format_time(times[group, case, variant]) for case, variant in columns]
+        for group, title in group_titles(table["groups"]).items()
     ]
     return markdown_table(header, rows)
 

@@ -77,16 +77,17 @@ class BenchReport(unittest.TestCase):
 
     def test_table_compares_with_the_fastest(self):
         """The reader must see the order and the distance without a calculation."""
-        report = ENVIRONMENT | bench_report.collect(self.variants, bench_report.parse_tables(README))
+        variants = [*self.variants, ["parallel", "asm,parallel", self.directory]]
+        report = ENVIRONMENT | bench_report.collect(variants, bench_report.parse_tables(README))
         rendered = bench_report.render(README, report)
         self.assertIn(
-            "| Implementation | Sign serial | vs fastest |\n"
-            "| --- | ---: | ---: |\n"
-            "| `lib-fast` | 100 µs | 1.00× |\n"
-            "| `lib-slow` | 250 µs | 2.50× |\n",
+            "| Implementation | Sign serial | vs fastest | Sign parallel |\n"
+            "| --- | ---: | ---: | ---: |\n"
+            "| `lib-fast` | 100 µs | 1.00× | 100 µs |\n"
+            "| `lib-slow` | 250 µs | 2.50× | 250 µs |\n",
             rendered,
         )
-        self.assertIn("| Operation | slow serial | fast serial |\n", rendered)
+        self.assertIn("| Operation | slow serial | slow parallel | fast serial | fast parallel |\n", rendered)
         self.assertNotIn("old text", rendered)
         self.assertIn("Text that a human wrote.", rendered)
 
@@ -107,6 +108,37 @@ class BenchReport(unittest.TestCase):
         write_criterion_result(self.directory, "hash", "other-suite", mean=1)
         report = bench_report.collect(self.variants, bench_report.parse_tables(README))
         self.assertEqual({result["group"] for result in report["results"]}, {"sign"})
+
+    def test_one_build_needs_no_variant_name(self):
+        """A suite with one build must not show a variant or features that do not exist."""
+        report = {
+            "date": "2026-01-01",
+            "variants": {"default": ""},
+            "results": [
+                {"group": "sign", "case": case, "variant": "default", "estimate_ns": 100_000}
+                for case in ("lib-slow", "lib-fast")
+            ],
+        }
+        rendered = bench_report.render(README, ENVIRONMENT | report)
+        self.assertIn("| Implementation | Sign |\n", rendered)
+        self.assertIn("| Operation | slow | fast |\n", rendered)
+        self.assertNotIn("default", rendered)
+        self.assertNotIn("Features", rendered)
+
+    def test_case_names_can_have_spaces(self):
+        """The ecdsa suite has cases such as "rust-crypto (rec)"."""
+        table = bench_report.parse_table('groups: k256-verify\ncases: secp256k1 "rust-crypto (rec)"')
+        self.assertEqual(table["cases"], ["secp256k1", "rust-crypto (rec)"])
+
+    def test_names_lose_only_a_shared_prefix(self):
+        """The section title has the shared part. A name that is alone must stay complete."""
+        for names, expected in [
+            (["k256-sign", "k256-verify"], ["sign", "verify"]),
+            (["rsa_pkcs1_v15_sign", "rsa_pkcs1_v15_verify"], ["sign", "verify"]),
+            (["prove", "verify"], ["prove", "verify"]),
+            (["rust-crypto"], ["rust-crypto"]),
+        ]:
+            self.assertEqual(list(bench_report.short_names(names).values()), expected)
 
 
 if __name__ == "__main__":

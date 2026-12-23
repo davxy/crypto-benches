@@ -42,42 +42,15 @@ mod rust_crypto_des {
     }
 }
 
-mod cry_des {
-    use super::*;
-    use cry_rs::des::Des;
-
-    pub fn encrypt() -> impl FnMut() {
-        let buf = [0; 8 * NBLOCKS];
-        let key = [0; 8];
-        let mut ctx = Des::new(&key).unwrap();
-
-        move || {
-            ctx.encrypt_inplace(&mut buf.clone());
-        }
-    }
-
-    pub fn decrypt() -> impl FnMut() {
-        let buf = [0; 8 * NBLOCKS];
-        let key = [0; 8];
-        let mut ctx = Des::new(&key).unwrap();
-
-        move || {
-            ctx.decrypt_inplace(&mut buf.clone());
-        }
-    }
-}
-
 fn des(c: &mut Criterion) {
     {
         let mut group = c.benchmark_group("des-encrypt");
         run_bench("rust-crypto", &mut group, rust_crypto_des::encrypt());
-        run_bench("cry-rs", &mut group, cry_des::encrypt());
     }
 
     {
         let mut group = c.benchmark_group("des-decrypt");
         run_bench("rust-crypto", &mut group, rust_crypto_des::decrypt());
-        run_bench("cry-rs", &mut group, cry_des::decrypt());
     }
 }
 

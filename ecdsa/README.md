@@ -1,5 +1,11 @@
 # ECDSA Benches
 
+<!-- bench-info -->
+<!-- /bench-info -->
+
+[results.json](results.json) has the confidence interval of each result.
+[bench_report.py](../scripts/bench_report.py) writes that file and the tables.
+
 ## Curve secp-256k1
 
 Comparison between:
@@ -7,25 +13,22 @@ Comparison between:
 - [libsecp256k1](https://crates.io/crates/libsecp256k1) (0.7.1)
 - [secp256k1](https://crates.io/crates/secp256k1) (0.28.2)
 
-### Sign Pre-Hashed
+### Sign and Verify Pre-Hashed
 
-```
-* secp256k1     time:   [27.813 µs 27.829 µs 27.846 µs]
-* rust-crypto   time:   [41.314 µs 41.320 µs 41.329 µs]
-* libsecp256k1  time:   [95.844 µs 95.853 µs 95.864 µs]
-```
-
-### Verify Pre-Hashed
-
-```
-* secp256k1       time: [31.669 µs 31.697 µs 31.747 µs]
-* rust-crypto     time: [86.744 µs 86.786 µs 86.827 µs]
-* libsecp256k1    time: [137.86 µs 137.93 µs 137.99 µs]
-```
+<!-- bench-table
+rows: case
+groups: k256-sign k256-verify
+cases: secp256k1 rust-crypto libsecp256k1
+ratio: default
+-->
+<!-- /bench-table -->
 
 ### Verify Pre-Hashed Recoverable
 
-```
-* secp256k1       time: [32.765 µs 32.790 µs 32.816 µs]
-* rust-crypto     time: [193.63 µs 193.83 µs 194.15 µs]
-```
+<!-- bench-table
+rows: case
+groups: k256-verify
+cases: "secp256k1 (rec)" "rust-crypto (rec)"
+ratio: default
+-->
+<!-- /bench-table -->
