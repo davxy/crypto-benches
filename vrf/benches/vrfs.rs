@@ -29,167 +29,133 @@ mod schnorrkel {
 }
 
 mod ark_ec_vrf_ed25519 {
-    use ark_std::UniformRand;
-    use ark_vrf::{
-        ietf::{Prover, Verifier},
-        suites::ed25519::*,
-    };
+    use ark_vrf::suites::ed25519::*;
 
-    const SEED: &[u8] = b"test";
+    const SEED: [u8; 32] = [0; 32];
 
     fn dummy_input() -> Input {
-        let mut rng = ark_std::test_rng();
-        let p = AffinePoint::rand(&mut rng);
-        Input::from(p)
+        Input::new(b"input").unwrap()
     }
 
     pub fn prove() -> impl Fn() {
-        let secret = Secret::from_seed(SEED);
-        let input = dummy_input();
-        let output = secret.output(input);
+        let secret = SecretKey::from_seed(SEED);
+        let io = secret.io_pair(dummy_input());
 
         move || {
-            let _sig = secret.prove(input, output, b"ad");
+            let _sig = secret.prove_tiny(io, b"ad");
         }
     }
 
     pub fn verify() -> impl Fn() {
-        let secret = Secret::from_seed(SEED);
-        let public = secret.public();
-        let input = dummy_input();
-        let output = secret.output(input);
-        let proof = secret.prove(input, output, b"ad");
+        let secret = SecretKey::from_seed(SEED);
+        let public = secret.public_key();
+        let io = secret.io_pair(dummy_input());
+        let proof = secret.prove_tiny(io, b"ad");
 
         move || {
-            let _ = public.verify(input, output, b"ad", &proof);
+            let _ = public.verify_tiny(io, b"ad", &proof);
         }
     }
 }
 
 mod ark_ec_vrf_bandersnatch_sha512_ws {
-    use ark_std::UniformRand;
-    use ark_vrf::{
-        ietf::{Prover, Verifier},
-        suites::bandersnatch_sw::*,
-    };
+    use ark_vrf::suites::bandersnatch_sw::*;
 
-    const SEED: &[u8] = b"test";
+    const SEED: [u8; 32] = [0; 32];
 
     fn dummy_input() -> Input {
-        let mut rng = ark_std::test_rng();
-        let p = AffinePoint::rand(&mut rng);
-        Input::from(p)
+        Input::new(b"input").unwrap()
     }
 
     pub fn prove() -> impl Fn() {
-        let secret = Secret::from_seed(SEED);
-        let input = dummy_input();
-        let output = secret.output(input);
+        let secret = SecretKey::from_seed(SEED);
+        let io = secret.io_pair(dummy_input());
 
         move || {
-            let _proof = secret.prove(input, output, b"ad");
+            let _proof = secret.prove_tiny(io, b"ad");
         }
     }
 
     pub fn verify() -> impl Fn() {
-        let secret = Secret::from_seed(SEED);
-        let public = secret.public();
-        let input = dummy_input();
-        let output = secret.output(input);
-        let proof = secret.prove(input, output, b"ad");
+        let secret = SecretKey::from_seed(SEED);
+        let public = secret.public_key();
+        let io = secret.io_pair(dummy_input());
+        let proof = secret.prove_tiny(io, b"ad");
 
         move || {
-            let _ = public.verify(input, output, b"ad", &proof);
+            let _ = public.verify_tiny(io, b"ad", &proof);
         }
     }
 }
 
 mod ark_ec_vrf_bandersnatch_sha512_ed {
-    use ark_std::UniformRand;
-    use ark_vrf::{
-        ietf::{Prover, Verifier},
-        suites::bandersnatch::*,
-    };
+    use ark_vrf::suites::bandersnatch::*;
 
-    const SEED: &[u8] = b"test";
+    const SEED: [u8; 32] = [0; 32];
 
     fn dummy_input() -> Input {
-        let mut rng = ark_std::test_rng();
-        let p = AffinePoint::rand(&mut rng);
-        Input::from(p)
+        Input::new(b"input").unwrap()
     }
 
     pub fn prove() -> impl Fn() {
-        let secret = Secret::from_seed(SEED);
-        let input = dummy_input();
-        let output = secret.output(input);
+        let secret = SecretKey::from_seed(SEED);
+        let io = secret.io_pair(dummy_input());
 
         move || {
-            let _proof = secret.prove(input, output, b"ad");
+            let _proof = secret.prove_tiny(io, b"ad");
         }
     }
 
     pub fn verify() -> impl Fn() {
-        let secret = Secret::from_seed(SEED);
-        let public = secret.public();
-        let input = dummy_input();
-        let output = secret.output(input);
-        let proof = secret.prove(input, output, b"ad");
+        let secret = SecretKey::from_seed(SEED);
+        let public = secret.public_key();
+        let io = secret.io_pair(dummy_input());
+        let proof = secret.prove_tiny(io, b"ad");
 
         move || {
-            let _ = public.verify(input, output, b"ad", &proof);
+            let _ = public.verify_tiny(io, b"ad", &proof);
         }
     }
 }
 
 mod ark_ec_vrf_bandersnatch_blake2_ed {
-    use ark_std::UniformRand;
-    use ark_vrf::{
-        ietf::{Prover, Verifier},
-        suite_types, Suite,
-    };
+    use ark_vrf::{suite_types, utils::HashTranscript, Suite};
 
     #[derive(Debug, Clone, Copy)]
     struct BandersnatchBlake2b512;
 
     impl Suite for BandersnatchBlake2b512 {
-        const SUITE_ID: &'static [u8] = &[0x00];
-        const CHALLENGE_LEN: usize = 32;
+        const SUITE_ID: &'static [u8] = b"Bandersnatch-SW-BLAKE2-TAI-bench";
 
         type Affine = ark_ed_on_bls12_381_bandersnatch::SWAffine;
-        type Hasher = blake2::Blake2b512;
-        type Codec = ark_vrf::codec::ArkworksCodec;
+        type Transcript = HashTranscript<blake2::Blake2b512>;
     }
 
     suite_types!(BandersnatchBlake2b512);
 
-    const SEED: &[u8] = b"test";
+    const SEED: [u8; 32] = [0; 32];
 
     fn dummy_input() -> Input {
-        let mut rng = ark_std::test_rng();
-        let p = AffinePoint::rand(&mut rng);
-        Input::from(p)
+        Input::new(b"input").unwrap()
     }
 
     pub fn prove() -> impl Fn() {
-        let secret = Secret::from_seed(SEED);
-        let input = dummy_input();
-        let output = secret.output(input);
+        let secret = SecretKey::from_seed(SEED);
+        let io = secret.io_pair(dummy_input());
 
         move || {
-            let _proof = secret.prove(input, output, b"ad");
+            let _proof = secret.prove_tiny(io, b"ad");
         }
     }
 
     pub fn verify() -> impl Fn() {
-        let secret = Secret::from_seed(SEED);
-        let public = secret.public();
-        let input = dummy_input();
-        let output = secret.output(input);
-        let signature = secret.prove(input, output, b"ad");
+        let secret = SecretKey::from_seed(SEED);
+        let public = secret.public_key();
+        let io = secret.io_pair(dummy_input());
+        let signature = secret.prove_tiny(io, b"ad");
 
         move || {
-            let _ = public.verify(input, output, b"ad", &signature);
+            let _ = public.verify_tiny(io, b"ad", &signature);
         }
     }
 }

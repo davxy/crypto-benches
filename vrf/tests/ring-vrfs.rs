@@ -1,29 +1,26 @@
 mod ark_ec_ring_vrf {
-    use ark_vrf::{
-        ring::{Prover, Verifier},
-        suites::bandersnatch::{Input, Public, RingProofParams, Secret},
-    };
+    use ark_vrf::suites::bandersnatch::{Input, PublicKey, RingSetup, SecretKey};
 
     const RING_SIZE: usize = 100;
 
     struct TestContext {
-        params: RingProofParams,
-        pks: Vec<Public>,
-        sk: Secret,
+        params: RingSetup,
+        pks: Vec<PublicKey>,
+        sk: SecretKey,
         sk_idx: usize,
     }
 
-    fn secret_from_u32(value: u32) -> Secret {
+    fn secret_from_u32(value: u32) -> SecretKey {
         let mut seed = [0; 32];
         seed[0..4].copy_from_slice(&value.to_le_bytes());
-        Secret::from_seed(&seed)
+        SecretKey::from_seed(seed)
     }
 
     impl TestContext {
         pub fn new() -> Self {
-            let params = RingProofParams::from_seed(RING_SIZE, [0; 32]);
+            let params = RingSetup::from_seed_insecure(RING_SIZE, [0; 32]);
             let pks: Vec<_> = (0..RING_SIZE)
-                .map(|i| secret_from_u32(i as u32).public())
+                .map(|i| secret_from_u32(i as u32).public_key())
                 .collect();
             let sk = secret_from_u32(3);
             Self {
@@ -44,19 +41,17 @@ mod ark_ec_ring_vrf {
         let ctx = TestContext::new();
 
         let input = vrf_input_point(b"foo");
-        let output = ctx.sk.output(input);
-
-        // Backend currently requires the wrapped type (plain affine points)
-        let pts: Vec<_> = ctx.pks.iter().map(|pk| pk.0).collect();
+        let io = ctx.sk.io_pair(input);
 
         // Proof construction
-        let prover_key = ctx.params.prover_key(&pts);
-        let prover = ctx.params.prover(prover_key, ctx.sk_idx);
-        let proof = ctx.sk.prove(input, output, b"aux", &prover);
+        let prover_key = ctx.params.prover_key(&ctx.pks).unwrap();
+        let ring_ctx = ctx.params.ring_context();
+        let prover = ring_ctx.ring_prover(prover_key, ctx.sk_idx);
+        let proof = ctx.sk.prove_ring(io, b"aux", &prover);
 
-        let verifier_key = ctx.params.verifier_key(&pts);
-        let verifier = ctx.params.verifier(verifier_key);
+        let verifier_key = ctx.params.verifier_key(&ctx.pks).unwrap();
+        let verifier = ring_ctx.ring_verifier(verifier_key);
 
-        assert!(Public::verify(input, output, b"aux", &proof, &verifier).is_ok());
+        assert!(proof.verify(io, b"aux", &verifier).is_ok());
     }
 }
